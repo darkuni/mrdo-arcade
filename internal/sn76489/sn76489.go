@@ -12,6 +12,7 @@ type Chip struct {
 	count   [4]int32
 	output  [4]uint8
 	volume  [4]int32
+	level   [4]int32 // volume as heard: glides to volume in about 1 ms
 	rng     uint32
 	divider int
 }
@@ -45,7 +46,11 @@ func (c *Chip) Reset() {
 	*c = Chip{}
 	for i := 0; i < 4; i++ {
 		c.period[i] = 0x400
-		c.volume[i] = volTable[0]
+		// MAME powers the chip up at full volume (its comment says this is
+		// untested); the game silences the chips within a frame, so on a
+		// PC that frame is a loud pop. Power up silent instead.
+		c.volume[i] = volTable[15]
+		c.reg[i*2+1] = 0x0f
 	}
 	c.period[3] = 0
 	c.rng = feedback
@@ -97,7 +102,12 @@ func (c *Chip) Write(data byte) {
 }
 
 // Tick advances the chip by one divided clock (input clock / 16) and
-// returns its output, 0 .. 32764.
+// returns its output, -32764 .. 32764. Each channel swings around zero
+// (+level / -level) rather than between 0 and +level like the chip's pin:
+// the tone is the same, but a channel switching on or off no longer moves
+// the DC level, which is what made the thumps at note starts (death and
+// EXTRA tunes). A cabinet's AC coupling and small speaker hide those
+// thumps; PC speakers and headphones don't.
 func (c *Chip) Tick() int32 {
 	for i := 0; i < 3; i++ {
 		c.count[i]--
@@ -119,8 +129,16 @@ func (c *Chip) Tick() int32 {
 	}
 	var out int32
 	for i := 0; i < 4; i++ {
+		// a volume change lands over about 1 ms (256 ticks) instead of at
+		// once, so cutting a note mid-wave can't click
+		c.level[i] += (c.volume[i] - c.level[i]) >> 6
+		if d := c.volume[i] - c.level[i]; d > -64 && d < 64 {
+			c.level[i] = c.volume[i]
+		}
 		if c.output[i] != 0 {
-			out += c.volume[i]
+			out += c.level[i]
+		} else {
+			out -= c.level[i]
 		}
 	}
 	return out

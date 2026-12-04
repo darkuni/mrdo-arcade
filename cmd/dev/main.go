@@ -29,6 +29,7 @@ func main() {
 	out := flag.String("out", "/tmp/d", "")
 	two := flag.Bool("two", false, "2 player game")
 	every := flag.Int("every", 0, "coin+start again every n frames")
+	wav := flag.String("wav", "", "write the audio to a WAV file")
 	diamond := flag.Bool("diamond", false, "keep a forced diamond armed")
 	dsw1 := flag.Int("dsw1", board.DefaultDSW1, "")
 	flag.Parse()
@@ -74,6 +75,12 @@ func main() {
 			_, _ = k, v
 		}
 	}()
+	var audioOut []float32
+	defer func() {
+		if *wav != "" {
+			writeWav(*wav, audioOut)
+		}
+	}()
 	var rf *os.File
 	if *rec != "" {
 		rf, _ = os.Create(*rec)
@@ -111,7 +118,9 @@ func main() {
 		}
 		b.P1, b.P2 = p1, p2
 		b.RunFrame()
-		b.DrainSamples()
+		if smp := b.DrainSamples(); *wav != "" {
+			audioOut = append(audioOut, smp...)
+		}
 		tr.Frame()
 		if *diamond {
 			if b.Read(0xe309)&0x80 == 0 {
@@ -136,4 +145,35 @@ func main() {
 			o.Close()
 		}
 	}
+}
+
+func writeWav(name string, s []float32) {
+	f, _ := os.Create(name)
+	defer f.Close()
+	n := len(s) / 2
+	h := make([]byte, 44)
+	put32 := func(o int, v uint32) { h[o], h[o+1], h[o+2], h[o+3] = byte(v), byte(v>>8), byte(v>>16), byte(v>>24) }
+	copy(h, "RIFF")
+	put32(4, uint32(36+n*2))
+	copy(h[8:], "WAVEfmt ")
+	put32(16, 16)
+	h[20], h[22] = 1, 1
+	put32(24, board.SampleRate)
+	put32(28, board.SampleRate*2)
+	h[32], h[34] = 2, 16
+	copy(h[36:], "data")
+	put32(40, uint32(n*2))
+	f.Write(h)
+	out := make([]byte, n*2)
+	for i := 0; i < n; i++ {
+		v := s[2*i]
+		if v > 1 {
+			v = 1
+		} else if v < -1 {
+			v = -1
+		}
+		x := int16(v * 30000)
+		out[2*i], out[2*i+1] = byte(x), byte(uint16(x)>>8)
+	}
+	f.Write(out)
 }

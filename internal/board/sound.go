@@ -3,8 +3,13 @@ package board
 // SampleRate is the audio output rate.
 const SampleRate = 44100
 
-// snClock is the rate the SN76489s step at: 4.1 MHz / 16.
-const snClock = CPUClock / 16
+// snClock is the rate the SN76489s step at: 4.1 MHz / 16. The window runs
+// the board at 60 frames a second rather than the board's 59.94, so the
+// chips' output is resampled as if they ran 60/59.94 faster: exactly
+// 735 samples a frame, the rate the audio device plays them. Otherwise the
+// buffer slowly fills and has to drop samples (crackle) after a few minutes.
+// The pitch difference is 0.1%.
+const snClock = CPUClock / 16 * 600000 / 599432
 
 // syncSound runs both sound chips up to the CPU's current time, averaging
 // their 256 kHz output down to SampleRate.
@@ -19,10 +24,10 @@ func (b *Board) syncSound() {
 			b.snAcc -= snClock
 			s := b.snSum / float64(b.snN)
 			b.snSum, b.snN = 0, 0
-			// DC blocker (~10 Hz), the chips only ever output positive levels
+			// DC blocker (~10 Hz)
 			y := s - b.hpPrev + 0.9986*b.hp
 			b.hpPrev, b.hp = s, y
-			out := float32(y * 1.6 * Volume)
+			out := float32(y * 0.8 * Volume)
 			b.samples = append(b.samples, out, out)
 		}
 	}
