@@ -3,6 +3,8 @@
 Universal's 1982 Mr. Do! as a native Go + Ebitengine program, re-laid-out for 16:9, with side-panel statistics
 and the PCB's DIP switches on screen.
 
+![Mr. Do!+ in widescreen, with the stats panels](docs/screenshot.png)
+
 ## How it works (honest version)
 
 This is **not** a routine-by-routine rewrite. It is a native Go port of the whole board (Universal 8201): the
