@@ -75,7 +75,7 @@ func main() {
 			video.Upright(hud, b.Tiles[:], pal)
 			video.Landscape(land, up, hud)
 			stats.DrawPanels(land, tr)
-			dip.DrawButton(land, false)
+			dip.DrawButton(land, false, tr.Active)
 			save(land, fmt.Sprintf("%s%05d.png", os.Args[2], f))
 		}
 	}

@@ -291,15 +291,22 @@ func ifFocus(f bool, normal color.RGBA) color.RGBA {
 }
 
 // DrawButton draws the DIP SWITCHES button in the left bar.
-func (a *Screen) DrawButton(dst *image.RGBA, hover bool) {
+// While a game is being played the button is greyed out and does nothing:
+// a switch change needs a reset, which would end the game.
+func (a *Screen) DrawButton(dst *image.RGBA, hover, inGame bool) {
+	label := "DIP SWITCHES"
+	if a.B.DSW1 != board.DefaultDSW1 || a.B.DSW2 != board.DefaultDSW2 {
+		label = "DIP SWITCHES *"
+	}
+	if inGame {
+		box(dst, DipButton, color.RGBA{22, 26, 22, 255}, color.RGBA{45, 52, 45, 255})
+		centred(dst, DipButton, label, color.RGBA{70, 78, 70, 255}, 1)
+		return
+	}
 	edge := color.RGBA{80, 110, 85, 255}
 	if hover {
 		edge = btnFocus
 	}
 	box(dst, DipButton, btnFace, edge)
-	label := "DIP SWITCHES"
-	if a.B.DSW1 != board.DefaultDSW1 || a.B.DSW2 != board.DefaultDSW2 {
-		label = "DIP SWITCHES *"
-	}
 	centred(dst, DipButton, label, stats.ColValue, 1)
 }

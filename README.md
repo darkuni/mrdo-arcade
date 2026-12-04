@@ -29,7 +29,9 @@ right stick click = reset, hold Select + Start for a second to quit.
 
 ## DIP switches
 
-Click **DIP SWITCHES** at the bottom of the left panel (or press Tab). Both banks are drawn as they sit on the
+Click **DIP SWITCHES** at the bottom of the left panel (or press Tab). The button is greyed out while a game
+is being played, because a switch change needs a reset, which would end the game; Tab still opens the
+screen if you really want it. Both banks are drawn as they sit on the
 board; click any switch to flip it, or click a setting to step through its values. Every setting is listed
 with the switches it uses (from MAME's `mrdo` driver): difficulty, rack test, special, extra, cabinet, lives,
 coin A, coin B.

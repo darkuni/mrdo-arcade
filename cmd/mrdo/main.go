@@ -255,14 +255,14 @@ func (a *app) Update() error {
 		a.hoverBtn = false
 		if a.view == 0 {
 			mx, my := a.canvas(cx, cy)
-			on := dipui.In(dipui.DipButton, mx, my)
+			on := dipui.In(dipui.DipButton, mx, my) && !a.tr.Active
 			a.hoverBtn = on && a.idle < 120
 			// a click on the button always counts, moving or not
 			if on && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 				a.dip.Open, a.dip.Focus = true, -1
 			}
 			for _, id := range inpututil.AppendJustPressedTouchIDs(nil) {
-				if tx, ty := a.canvas(ebiten.TouchPosition(id)); dipui.In(dipui.DipButton, tx, ty) {
+				if tx, ty := a.canvas(ebiten.TouchPosition(id)); dipui.In(dipui.DipButton, tx, ty) && !a.tr.Active {
 					a.dip.Open, a.dip.Focus = true, -1
 				}
 			}
@@ -338,7 +338,7 @@ func (a *app) Draw(screen *ebiten.Image) {
 		if a.plus {
 			stats.DrawPanels(a.land, a.tr)
 		}
-		a.dip.DrawButton(a.land, a.hoverBtn)
+		a.dip.DrawButton(a.land, a.hoverBtn, a.tr.Active)
 		img = a.land
 	default:
 		video.Upright(a.up, a.b.Frame[:], pal)
