@@ -146,8 +146,7 @@ func (a *app) fourWay(now [4]bool) byte {
 }
 
 func (a *app) updateDips(pd padState) {
-	hs := a.dip.Hits()
-	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeyTab) || pd.dips {
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeyTab) || pd.dips || pd.b {
 		a.dip.Open = false
 		return
 	}
@@ -156,48 +155,28 @@ func (a *app) updateDips(pd padState) {
 	mx, my := a.canvas(cx, cy)
 	if cx != a.dipMX || cy != a.dipMY {
 		a.dipMX, a.dipMY = cx, cy
-		if i := a.dip.At(mx, my); i >= 0 {
-			a.dip.Focus = i
-		}
+		a.dip.Hover(mx, my)
 	}
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-		if i := a.dip.At(mx, my); i >= 0 {
-			a.dip.Focus = i
-			a.dip.Click(hs[i])
-		}
+		a.dip.ClickAt(mx, my)
 	}
 	for _, id := range inpututil.AppendJustPressedTouchIDs(nil) {
-		tx, ty := a.canvas(ebiten.TouchPosition(id))
-		if i := a.dip.At(tx, ty); i >= 0 {
-			a.dip.Focus = i
-			a.dip.Click(hs[i])
-		}
+		a.dip.ClickAt(a.canvas(ebiten.TouchPosition(id)))
 	}
-	// keyboard / gamepad: move the focus, change the focused item
+	// keyboard / gamepad: move the highlight, change the highlighted item
 	k := inpututil.IsKeyJustPressed
 	nav := [5]bool{pd.left, pd.right, pd.up, pd.down, pd.a}
 	edge := func(i int) bool { return nav[i] && !a.prevNav[i] }
-	move := 0
 	switch {
 	case k(ebiten.KeyLeft) || k(ebiten.KeyUp) || edge(0) || edge(2):
-		move = -1
+		a.dip.Move(-1)
 	case k(ebiten.KeyRight) || k(ebiten.KeyDown) || edge(1) || edge(3):
-		move = 1
+		a.dip.Move(1)
 	}
-	if move != 0 {
-		if a.dip.Focus < 0 {
-			a.dip.Focus = 0
-		} else {
-			a.dip.Focus = (a.dip.Focus + move + len(hs)) % len(hs)
-		}
-	}
-	if (k(ebiten.KeyEnter) || k(ebiten.KeySpace) || edge(4)) && a.dip.Focus >= 0 && a.dip.Focus < len(hs) {
-		a.dip.Click(hs[a.dip.Focus])
+	if k(ebiten.KeyEnter) || k(ebiten.KeySpace) || edge(4) {
+		a.dip.Activate()
 	}
 	a.prevNav = nav
-	if pd.b {
-		a.dip.Open = false
-	}
 }
 
 func (a *app) Update() error {
@@ -255,14 +234,14 @@ func (a *app) Update() error {
 		a.hoverBtn = false
 		if a.view == 0 {
 			mx, my := a.canvas(cx, cy)
-			on := dipui.In(dipui.DipButton, mx, my) && !a.tr.Active
+			on := dipui.In(DipButton, mx, my) && !a.tr.Active
 			a.hoverBtn = on && a.idle < 120
 			// a click on the button always counts, moving or not
 			if on && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 				a.dip.Open, a.dip.Focus = true, -1
 			}
 			for _, id := range inpututil.AppendJustPressedTouchIDs(nil) {
-				if tx, ty := a.canvas(ebiten.TouchPosition(id)); dipui.In(dipui.DipButton, tx, ty) && !a.tr.Active {
+				if tx, ty := a.canvas(ebiten.TouchPosition(id)); dipui.In(DipButton, tx, ty) && !a.tr.Active {
 					a.dip.Open, a.dip.Focus = true, -1
 				}
 			}
@@ -338,7 +317,7 @@ func (a *app) Draw(screen *ebiten.Image) {
 		if a.plus {
 			stats.DrawPanels(a.land, a.tr)
 		}
-		a.dip.DrawButton(a.land, a.hoverBtn, a.tr.Active)
+		a.dip.DrawButton(a.land, DipButton, a.hoverBtn, a.tr.Active)
 		img = a.land
 	default:
 		video.Upright(a.up, a.b.Frame[:], pal)
@@ -373,6 +352,9 @@ func (a *app) Layout(outW, outH int) (int, int) {
 	s := ebiten.Monitor().DeviceScaleFactor()
 	return int(float64(outW) * s), int(float64(outH) * s)
 }
+
+// DipButton is where the DIP SWITCHES button sits in the left bar.
+var DipButton = dipui.Rect{X: 3, Y: video.LandH - 19, W: video.SideW - 7, H: 16}
 
 // ---- settings ----------------------------------------------------------------
 
@@ -538,7 +520,19 @@ func main() {
 		plus: st.Plus,
 		tr:   stats.New(),
 	}
-	a.dip = &dipui.Screen{B: b, Focus: -1, BootDSW: [2]byte{b.DSW1, b.DSW2}, Changed: a.saveSettings, Say: a.say}
+	a.dip = dipui.New(board.DIPSpec, func(i int) byte {
+		if i == 0 {
+			return b.DSW1
+		}
+		return b.DSW2
+	}, func(i int, v byte) {
+		if i == 0 {
+			b.DSW1 = v
+		} else {
+			b.DSW2 = v
+		}
+	})
+	a.dip.OnReset, a.dip.Changed, a.dip.Say = b.Reset, a.saveSettings, a.say
 	if f := configFile("stats.json"); f != "" {
 		a.tr.Load(f)
 	}

@@ -33,7 +33,13 @@ func main() {
 	b := board.New(roms)
 	tr := stats.New()
 	tr.Attach(b)
-	dip := &dipui.Screen{B: b, Focus: -1, BootDSW: [2]byte{b.DSW1, b.DSW2}}
+	dip := dipui.New(board.DIPSpec, func(i int) byte { return [2]byte{b.DSW1, b.DSW2}[i] }, func(i int, v byte) {
+		if i == 0 {
+			b.DSW1 = v
+		} else {
+			b.DSW2 = v
+		}
+	})
 	want := map[int]bool{}
 	last := 0
 	for _, a := range os.Args[3:] {
@@ -75,14 +81,14 @@ func main() {
 			video.Upright(hud, b.Tiles[:], pal)
 			video.Landscape(land, up, hud)
 			stats.DrawPanels(land, tr)
-			dip.DrawButton(land, false, tr.Active)
+			dip.DrawButton(land, dipui.Rect{X: 3, Y: video.LandH - 19, W: video.SideW - 7, H: 16}, false, tr.Active)
 			save(land, fmt.Sprintf("%s%05d.png", os.Args[2], f))
 		}
 	}
 	// the DIP screen with a couple of changes made, focus on RESET
 	b.DSW1 = 0x5f                           // 5 lives
 	b.DSW2 = 0x0f                           // coin A free play
-	dip.Focus = dip.At(14+5+3*12+1, 112+40) // under the number 4 of SW2
+	dip.Focus = dip.At(14+5+3*12+1, 112+30) // switch 4 of SW2
 	dip.Draw(land)
 	save(land, os.Args[2]+"dips.png")
 }

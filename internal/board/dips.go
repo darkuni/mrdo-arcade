@@ -1,66 +1,50 @@
 package board
 
+import "mrdo/internal/dipui"
+
 // DIP switch banks, as MAME documents them (mrdo driver). "Special" is the
-// diamond chance: the spawn check at 50C9 tests it (see board.ForceDiamond). Bits are active
-// low: a switch that is ON pulls its bit to 0.
+// diamond chance: the spawn check at 50C9 tests it (see board.ForceDiamond).
+// Bits are active low: a switch that is ON pulls its bit to 0.
 const (
 	DefaultDSW1 = 0xdf // easy, rack test off, special easy, extra easy, upright, 3 lives
 	DefaultDSW2 = 0xff // 1 coin 1 credit on both chutes
 )
 
-// Setting is one named value of a DIP field.
-type Setting struct {
-	Value byte
-	Name  string
+var coinage = []dipui.Setting{
+	{Value: 0x6, Name: "4 COINS 1 CREDIT"}, {Value: 0x8, Name: "3 COINS 1 CREDIT"}, {Value: 0xa, Name: "2 COINS 1 CREDIT"},
+	{Value: 0x7, Name: "3 COINS 2 CREDITS"}, {Value: 0xf, Name: "1 COIN 1 CREDIT"}, {Value: 0x9, Name: "2 COINS 3 CREDITS"},
+	{Value: 0xe, Name: "1 COIN 2 CREDITS"}, {Value: 0xd, Name: "1 COIN 3 CREDITS"}, {Value: 0xc, Name: "1 COIN 4 CREDITS"},
+	{Value: 0xb, Name: "1 COIN 5 CREDITS"}, {Value: 0x0, Name: "FREE PLAY"},
 }
 
-// Field is a group of DIP switch bits with a meaning.
-type Field struct {
-	Bank     int // 0 = SW1 (DSW1), 1 = SW2 (DSW2)
-	Mask     byte
-	Name     string
-	Settings []Setting
-}
-
-var coinage = []Setting{
-	{0x6, "4 COIN 1 CREDIT"}, {0x8, "3 COIN 1 CREDIT"}, {0xa, "2 COIN 1 CREDIT"}, {0x7, "3 COIN 2 CREDIT"},
-	{0xf, "1 COIN 1 CREDIT"}, {0x9, "2 COIN 3 CREDIT"}, {0xe, "1 COIN 2 CREDIT"}, {0xd, "1 COIN 3 CREDIT"},
-	{0xc, "1 COIN 4 CREDIT"}, {0xb, "1 COIN 5 CREDIT"}, {0x0, "FREE PLAY"},
-}
-
-func shifted(s []Setting, sh uint) []Setting {
-	out := make([]Setting, len(s))
+func shifted(s []dipui.Setting, sh uint) []dipui.Setting {
+	out := make([]dipui.Setting, len(s))
 	for i, v := range s {
-		out[i] = Setting{v.Value << sh, v.Name}
+		out[i] = dipui.Setting{Value: v.Value << sh, Name: v.Name, Warn: v.Warn}
 	}
 	return out
 }
 
-// Fields lists every DIP field of the two banks.
-var Fields = []Field{
-	{0, 0x03, "DIFFICULTY", []Setting{{0x03, "EASY"}, {0x02, "MEDIUM"}, {0x01, "HARD"}, {0x00, "HARDEST"}}},
-	{0, 0x04, "RACK TEST", []Setting{{0x04, "OFF"}, {0x00, "ON (CHEAT)"}}},
-	{0, 0x08, "SPECIAL", []Setting{{0x08, "EASY - DIAMOND 1 IN 512"}, {0x00, "HARD - DIAMOND 1 IN 2048"}}},
-	{0, 0x10, "EXTRA", []Setting{{0x10, "EASY"}, {0x00, "HARD"}}},
-	{0, 0x20, "CABINET", []Setting{{0x00, "UPRIGHT"}, {0x20, "COCKTAIL"}}},
-	{0, 0xc0, "LIVES", []Setting{{0x00, "2"}, {0xc0, "3"}, {0x80, "4"}, {0x40, "5"}}},
-	{1, 0xf0, "COIN A", shifted(coinage, 4)},
-	{1, 0x0f, "COIN B", coinage},
-}
-
-// SwitchNumber is the number printed on the PCB for bit n of a bank
-// (MAME's DIPLOCATION: bit 0 is switch 8, bit 7 is switch 1).
-func SwitchNumber(bit int) int { return 8 - bit }
-
-// Describe returns the setting name of field f for the bank value v.
-func (f Field) Describe(v byte) string {
-	for _, s := range f.Settings {
-		if v&f.Mask == s.Value {
-			return s.Name
-		}
-	}
-	if f.Bank == 1 {
-		return "1 COIN 1 CREDIT" // the unlisted coinage codes all give 1/1
-	}
-	return "?"
+// DIPSpec is Mr. Do!'s two switch banks for the DIP screen. Both banks are
+// numbered with bit 0 as switch 8 (MAME's DIPLOCATION).
+var DIPSpec = &dipui.Spec{
+	Title: "MR. DO! DIP SWITCHES",
+	Banks: []dipui.Bank{
+		{Name: "SW1", Port: "DSW1", Default: DefaultDSW1, Switch: dipui.Reversed},
+		{Name: "SW2", Port: "DSW2", Default: DefaultDSW2, Switch: dipui.Reversed},
+	},
+	Fields: []dipui.Field{
+		{Bank: 0, Mask: 0x03, Name: "DIFFICULTY", Settings: []dipui.Setting{{Value: 0x03, Name: "EASY"}, {Value: 0x02, Name: "MEDIUM"}, {Value: 0x01, Name: "HARD"}, {Value: 0x00, Name: "HARDEST"}}},
+		{Bank: 0, Mask: 0x04, Name: "RACK TEST", Settings: []dipui.Setting{{Value: 0x04, Name: "OFF"}, {Value: 0x00, Name: "ON (CHEAT)", Warn: true}}},
+		{Bank: 0, Mask: 0x08, Name: "SPECIAL", Settings: []dipui.Setting{{Value: 0x08, Name: "EASY - DIAMOND 1 IN 512"}, {Value: 0x00, Name: "HARD - DIAMOND 1 IN 2048"}}},
+		{Bank: 0, Mask: 0x10, Name: "EXTRA", Settings: []dipui.Setting{{Value: 0x10, Name: "EASY"}, {Value: 0x00, Name: "HARD"}}},
+		{Bank: 0, Mask: 0x20, Name: "CABINET", Settings: []dipui.Setting{{Value: 0x00, Name: "UPRIGHT"}, {Value: 0x20, Name: "COCKTAIL"}}},
+		{Bank: 0, Mask: 0xc0, Name: "LIVES", Settings: []dipui.Setting{{Value: 0x00, Name: "2"}, {Value: 0xc0, Name: "3"}, {Value: 0x80, Name: "4"}, {Value: 0x40, Name: "5"}}},
+		{Bank: 1, Mask: 0xf0, Name: "COIN A", Settings: shifted(coinage, 4), Other: "1 COIN 1 CREDIT"},
+		{Bank: 1, Mask: 0x0f, Name: "COIN B", Settings: coinage, Other: "1 COIN 1 CREDIT"},
+	},
+	Notes: []string{
+		"SETTINGS FROM MAME'S MRDO DRIVER. SAVED WITH YOUR SETTINGS.",
+		"F3 OR RIGHT STICK CLICK RESETS ANY TIME.",
+	},
 }
