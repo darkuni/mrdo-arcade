@@ -224,7 +224,7 @@ func (a *app) Update() error {
 	}
 	// show the mouse pointer only while it is being used
 	cx, cy := ebiten.CursorPosition()
-	if cx != a.mouseX || cy != a.mouseY || a.dip.Open {
+	if cx != a.mouseX || cy != a.mouseY || a.dip.Open || inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		a.idle = 0
 	} else {
 		a.idle++
@@ -255,8 +255,10 @@ func (a *app) Update() error {
 		a.hoverBtn = false
 		if a.view == 0 {
 			mx, my := a.canvas(cx, cy)
-			a.hoverBtn = dipui.In(dipui.DipButton, mx, my) && a.idle < 120
-			if a.hoverBtn && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+			on := dipui.In(dipui.DipButton, mx, my)
+			a.hoverBtn = on && a.idle < 120
+			// a click on the button always counts, moving or not
+			if on && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 				a.dip.Open, a.dip.Focus = true, -1
 			}
 			for _, id := range inpututil.AppendJustPressedTouchIDs(nil) {

@@ -51,7 +51,7 @@ const (
 )
 
 // DipButton is the small button in the left bar that opens the screen.
-var DipButton = video.Rect{X: 4, Y: video.LandH - 16, W: video.SideW - 9, H: 12}
+var DipButton = video.Rect{X: 3, Y: video.LandH - 19, W: video.SideW - 7, H: 16}
 
 var (
 	pcbGreen  = color.RGBA{18, 60, 34, 255}
