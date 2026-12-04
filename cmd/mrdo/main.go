@@ -57,6 +57,8 @@ type app struct {
 	dip      *dipui.Screen
 	hoverBtn bool
 	prevNav  [5]bool
+	dipMX    int
+	dipMY    int
 
 	// where the last picture went on the window, for mouse clicks
 	k, ox, oy float64
@@ -149,24 +151,26 @@ func (a *app) updateDips(pd padState) {
 		a.dip.Open = false
 		return
 	}
-	// mouse
-	mx, my := a.canvas(ebiten.CursorPosition())
+	// mouse: the item under the pointer is highlighted, a click changes it
+	cx, cy := ebiten.CursorPosition()
+	mx, my := a.canvas(cx, cy)
+	if cx != a.dipMX || cy != a.dipMY {
+		a.dipMX, a.dipMY = cx, cy
+		if i := a.dip.At(mx, my); i >= 0 {
+			a.dip.Focus = i
+		}
+	}
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-		for _, h := range hs {
-			if dipui.In(h.R, mx, my) {
-				a.dip.Focus = -1
-				a.dip.Click(h)
-				break
-			}
+		if i := a.dip.At(mx, my); i >= 0 {
+			a.dip.Focus = i
+			a.dip.Click(hs[i])
 		}
 	}
 	for _, id := range inpututil.AppendJustPressedTouchIDs(nil) {
 		tx, ty := a.canvas(ebiten.TouchPosition(id))
-		for _, h := range hs {
-			if dipui.In(h.R, tx, ty) {
-				a.dip.Click(h)
-				break
-			}
+		if i := a.dip.At(tx, ty); i >= 0 {
+			a.dip.Focus = i
+			a.dip.Click(hs[i])
 		}
 	}
 	// keyboard / gamepad: move the focus, change the focused item
@@ -251,7 +255,7 @@ func (a *app) Update() error {
 		a.hoverBtn = false
 		if a.view == 0 {
 			mx, my := a.canvas(cx, cy)
-			a.hoverBtn = dipui.In(dipui.DipButton, mx, my) && a.idle == 0
+			a.hoverBtn = dipui.In(dipui.DipButton, mx, my) && a.idle < 120
 			if a.hoverBtn && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 				a.dip.Open, a.dip.Focus = true, -1
 			}

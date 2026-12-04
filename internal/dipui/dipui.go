@@ -17,7 +17,7 @@ import (
 type Screen struct {
 	B       *board.Board
 	Open    bool
-	Focus   int     // keyboard / gamepad focus, -1 none
+	Focus   int     // highlighted item: under the mouse, or moved to with keys / pad; -1 none
 	BootDSW [2]byte // switch banks as they were at the last reset
 	Frames  int
 	Changed func()       // the switches were changed (save them)
@@ -69,7 +69,17 @@ func (a *Screen) Hits() []Hit {
 	for bank, by := range []int{dipBank1, dipBank2} {
 		for n := 1; n <= 8; n++ { // switch numbers as printed, 1 at the left
 			bit := 8 - n
-			hs = append(hs, Hit{R: video.Rect{X: dipBankX + 6 + (n-1)*(swW+2), Y: by + 8, W: swW, H: swH}, kind: hitSwitch, bank: bank, bit: bit})
+			// the whole column is clickable: no gaps between switches, from
+			// the top of the red body down to the switch number
+			x := dipBankX + 5 + (n-1)*(swW+2)
+			w := swW + 2
+			if n == 1 {
+				x, w = dipBankX, w+5
+			}
+			if n == 8 {
+				w += 5
+			}
+			hs = append(hs, Hit{R: video.Rect{X: x, Y: by + 4, W: w, H: swH + 16}, kind: hitSwitch, bank: bank, bit: bit})
 		}
 	}
 	for i := range board.Fields {
@@ -139,6 +149,10 @@ func (a *Screen) Reset() {
 
 func box(dst *image.RGBA, r video.Rect, fill, edge color.RGBA) {
 	video.Fill(dst, r, fill)
+	outline(dst, r, edge)
+}
+
+func outline(dst *image.RGBA, r video.Rect, edge color.RGBA) {
 	for x := r.X; x < r.X+r.W; x++ {
 		dst.SetRGBA(x, r.Y, edge)
 		dst.SetRGBA(x, r.Y+r.H-1, edge)
@@ -154,6 +168,25 @@ func centred(dst *image.RGBA, r video.Rect, s string, c color.RGBA, scale int) {
 }
 
 // In reports whether (x, y) is inside r.
+// slot is where switch n of a bank is drawn.
+func slot(bank, n int) video.Rect {
+	by := dipBank1
+	if bank == 1 {
+		by = dipBank2
+	}
+	return video.Rect{X: dipBankX + 6 + (n-1)*(swW+2), Y: by + 8, W: swW, H: swH}
+}
+
+// At returns the index of the item at canvas position (x, y), or -1.
+func (a *Screen) At(x, y int) int {
+	for i, h := range a.Hits() {
+		if In(h.R, x, y) {
+			return i
+		}
+	}
+	return -1
+}
+
 func In(r video.Rect, x, y int) bool { return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H }
 
 // Draw draws the DIP switch screen over the canvas.
@@ -178,7 +211,7 @@ func (a *Screen) Draw(dst *image.RGBA) {
 		}
 		for n := 1; n <= 8; n++ {
 			bit := 8 - n
-			r := hs[bank*8+n-1].R
+			r := slot(bank, n)
 			video.Fill(dst, r, dipSlot)
 			on := v>>bit&1 == 0 // active low: ON grounds the bit
 			k := video.Rect{X: r.X + 2, Y: r.Y + swH - 11, W: r.W - 4, H: 9}
@@ -188,8 +221,7 @@ func (a *Screen) Draw(dst *image.RGBA) {
 			video.Fill(dst, k, knob)
 			stats.DrawText(dst, r.X+4, body.Y+body.H+2, fmt.Sprint(n), stats.ColValue, 1)
 			if bank*8+n-1 == focus {
-				box(dst, video.Rect{X: r.X - 1, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}, color.RGBA{}, btnFocus)
-				video.Fill(dst, k, knob)
+				outline(dst, video.Rect{X: r.X - 1, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}, btnFocus)
 			}
 		}
 	}

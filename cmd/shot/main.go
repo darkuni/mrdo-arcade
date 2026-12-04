@@ -80,9 +80,9 @@ func main() {
 		}
 	}
 	// the DIP screen with a couple of changes made, focus on RESET
-	b.DSW1 = 0x5f // 5 lives
-	b.DSW2 = 0x0f // coin A free play
-	dip.Focus = len(dip.Hits()) - 3
+	b.DSW1 = 0x5f                           // 5 lives
+	b.DSW2 = 0x0f                           // coin A free play
+	dip.Focus = dip.At(14+5+3*12+1, 112+40) // under the number 4 of SW2
 	dip.Draw(land)
 	save(land, os.Args[2]+"dips.png")
 }
