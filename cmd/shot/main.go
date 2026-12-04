@@ -1,0 +1,88 @@
+// shot runs the game headless with a little random play and writes PNGs of
+// the widescreen picture (with the Mr. Do!+ panels) and of the DIP switch
+// screen: shot <rom.zip> <out-prefix> <frames...>
+package main
+
+import (
+	"fmt"
+	"image"
+	"image/png"
+	"math/rand"
+	"os"
+	"strconv"
+
+	"mrdo/internal/assets"
+	"mrdo/internal/board"
+	"mrdo/internal/dipui"
+	"mrdo/internal/stats"
+	"mrdo/internal/video"
+)
+
+func save(img image.Image, name string) {
+	o, _ := os.Create(name)
+	png.Encode(o, img)
+	o.Close()
+}
+
+func main() {
+	roms, err := assets.Load(os.Args[1])
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	b := board.New(roms)
+	tr := stats.New()
+	tr.Attach(b)
+	dip := &dipui.Screen{B: b, Focus: -1, BootDSW: [2]byte{b.DSW1, b.DSW2}}
+	want := map[int]bool{}
+	last := 0
+	for _, a := range os.Args[3:] {
+		n, _ := strconv.Atoi(a)
+		want[n] = true
+		if n > last {
+			last = n
+		}
+	}
+	up := image.NewRGBA(image.Rect(0, 0, video.ScreenW, video.ScreenH))
+	hud := image.NewRGBA(image.Rect(0, 0, video.ScreenW, video.ScreenH))
+	land := image.NewRGBA(image.Rect(0, 0, video.LandW, video.LandH))
+	r := rand.New(rand.NewSource(11))
+	dirs := []byte{board.JoyLeft, board.JoyRight, board.JoyUp, board.JoyDown}
+	dir := byte(0)
+	for f := 1; f <= last; f++ {
+		p1, p2 := byte(0xff), byte(0xff)
+		switch {
+		case f >= 100 && f < 104:
+			p2 &^= board.Coin1
+		case f >= 140 && f < 144:
+			p1 &^= board.Start1
+		case f > 200:
+			if f%24 == 0 {
+				dir = dirs[r.Intn(4)]
+			}
+			p1 &^= dir
+			if r.Intn(40) == 0 {
+				p1 &^= board.JoyFire
+			}
+		}
+		b.P1, b.P2 = p1, p2|0x1f
+		b.RunFrame()
+		b.DrainSamples()
+		tr.Frame()
+		if want[f] {
+			pal := b.Palette()
+			video.Upright(up, b.Frame[:], pal)
+			video.Upright(hud, b.Tiles[:], pal)
+			video.Landscape(land, up, hud)
+			stats.DrawPanels(land, tr)
+			dip.DrawButton(land, false)
+			save(land, fmt.Sprintf("%s%05d.png", os.Args[2], f))
+		}
+	}
+	// the DIP screen with a couple of changes made, focus on RESET
+	b.DSW1 = 0x5f // 5 lives
+	b.DSW2 = 0x0f // coin A free play
+	dip.Focus = len(dip.Hits()) - 3
+	dip.Draw(land)
+	save(land, os.Args[2]+"dips.png")
+}
