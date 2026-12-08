@@ -91,7 +91,8 @@ func clipBlit(dst, src *image.RGBA, r Rect, dx, dy, x0, x1 int) {
 }
 
 // Landscape builds the widescreen picture from the upright one. hud is the
-// upright picture without sprites, where the read-outs are taken from.
+// upright picture without sprites, where most read-outs are taken from (so
+// nothing from the field rides along); the EXTRA box is taken from up.
 func Landscape(dst, up, hud *image.RGBA) {
 	Fill(dst, Rect{0, 0, LandW, LandH}, black)
 	Blit(dst, up, Rect{0, FieldTop, ScreenW, FieldH}, SideW, FieldY)
@@ -99,7 +100,10 @@ func Landscape(dst, up, hud *image.RGBA) {
 	clipBlit(dst, hud, HudP1, 4, 6, 0, SideW-2)
 	clipBlit(dst, hud, HudLives, 2, 24, 0, SideW-2)
 	// right bar: EXTRA, player 2, scene and top score
-	clipBlit(dst, hud, HudExtra, RightX+11, 6, RightX+2, LandW)
+	// the EXTRA box comes from the full picture: the alphamonster that cycles
+	// along the letters (the letter it is on is the one it will carry) is a
+	// sprite drawn over the box
+	clipBlit(dst, up, HudExtra, RightX+11, 6, RightX+2, LandW)
 	clipBlit(dst, hud, HudP2, RightX+20, 24, RightX+2, LandW)
 	clipBlit(dst, hud, HudScene, RightX+2, LandH-20, RightX+2, LandW)
 	for y := 0; y < LandH; y++ {
