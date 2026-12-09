@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/darkuni/mrdo-arcade/internal/achieve"
 	"image"
 	"os"
 	"path/filepath"
@@ -72,6 +73,8 @@ type Cabinet struct {
 	player    *audio.Player
 	// embedded: running inside a host program (Arcade++)
 	embedded bool
+	ach      *achieve.Engine
+	run      achRun // this game's achievement progress
 }
 
 // ring is a small stereo sample FIFO between the emulation and the audio device.
@@ -299,6 +302,7 @@ func (a *Cabinet) Update() error {
 	a.b.RunFrame()
 	a.ring.write(a.b.DrainSamples())
 	a.tr.Frame()
+	a.updateAchievements()
 	a.frames++
 	if a.toastT > 0 {
 		a.toastT--
@@ -325,9 +329,11 @@ func (a *Cabinet) Draw(screen *ebiten.Image) {
 			stats.DrawPanels(a.land, a.tr)
 		}
 		a.dip.DrawButton(a.land, DipButton, a.hoverBtn, a.tr.Active)
+		a.drawAchievements(a.land, video.SideW)
 		img = a.land
 	default:
 		video.Upright(a.up, a.b.Frame[:], pal)
+		a.drawAchievements(a.up, 0)
 		img = a.up
 	}
 	if a.toastT > 0 {
@@ -543,6 +549,7 @@ func New(opt Options) (*Cabinet, error) {
 		a.tr.Load(f)
 	}
 	a.tr.Attach(b)
+	a.ach = achieve.New(achievementGame, achievementList, ctx)
 	a.player, err = ctx.NewPlayer(a.ring)
 	if err != nil {
 		return nil, err
