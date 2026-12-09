@@ -1,6 +1,7 @@
 // Package cabinet is Mr. Do! as an ebiten.Game that other programs can run:
 // the standalone mrdo command and the MonroeWorld's Arcade++ collection both
-// use it. Update returns ebiten.Termination when the player quits.
+// use it. Update returns ebiten.Termination when the player quits (in a
+// host, Esc first ends a game in progress, back to the title screen).
 //
 // Mr. Do! - Universal's 1982 arcade game, running natively in Go in a
 // widescreen layout, with the Mr. Do!+ statistics and the PCB's DIP
@@ -69,6 +70,8 @@ type Cabinet struct {
 	mouseY    int
 	idle      int
 	player    *audio.Player
+	// embedded: running inside a host program (Arcade++)
+	embedded bool
 }
 
 // ring is a small stereo sample FIFO between the emulation and the audio device.
@@ -186,7 +189,7 @@ func (a *Cabinet) updateDips(pd padState) {
 func (a *Cabinet) Update() error {
 	pd := a.pad.poll()
 	if pd.quit {
-		return ebiten.Termination
+		return a.quit()
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
@@ -226,7 +229,7 @@ func (a *Cabinet) Update() error {
 		a.updateDips(pd)
 	} else {
 		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-			return ebiten.Termination
+			return a.quit()
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyTab) || pd.dips {
 			a.dip.Open, a.dip.Focus = true, -1
@@ -513,14 +516,15 @@ func New(opt Options) (*Cabinet, error) {
 		b.DSW2 = byte(*st.DSW2)
 	}
 	a := &Cabinet{
-		b:    b,
-		up:   image.NewRGBA(image.Rect(0, 0, video.ScreenW, video.ScreenH)),
-		hud:  image.NewRGBA(image.Rect(0, 0, video.ScreenW, video.ScreenH)),
-		land: image.NewRGBA(image.Rect(0, 0, video.LandW, video.LandH)),
-		ring: &ring{max: ctx.SampleRate() / 2},
-		view: st.View,
-		plus: st.Plus,
-		tr:   stats.New(),
+		embedded: opt.Embedded,
+		b:        b,
+		up:       image.NewRGBA(image.Rect(0, 0, video.ScreenW, video.ScreenH)),
+		hud:      image.NewRGBA(image.Rect(0, 0, video.ScreenW, video.ScreenH)),
+		land:     image.NewRGBA(image.Rect(0, 0, video.LandW, video.LandH)),
+		ring:     &ring{max: ctx.SampleRate() / 2},
+		view:     st.View,
+		plus:     st.Plus,
+		tr:       stats.New(),
 	}
 	a.dip = dipui.New(board.DIPSpec, func(i int) byte {
 		if i == 0 {
@@ -560,4 +564,16 @@ func (a *Cabinet) Close() {
 	}
 	a.saveStats()
 	a.saveSettings()
+}
+
+// quit is Esc or the Select+Start hold. Standalone it closes the program. In
+// a host it first ends a game in progress with a PCB reset, which brings the
+// title screen back; from the title screen it hands control back to the host.
+func (a *Cabinet) quit() error {
+	if a.embedded && a.tr.Active {
+		a.b.Reset()
+		a.tr.Active = false
+		return nil
+	}
+	return ebiten.Termination
 }
