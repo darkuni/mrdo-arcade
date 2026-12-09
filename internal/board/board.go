@@ -6,9 +6,9 @@ package board
 import (
 	"image/color"
 
-	"mrdo/internal/assets"
-	"mrdo/internal/sn76489"
-	"mrdo/internal/z80"
+	"github.com/darkuni/mrdo-arcade/internal/assets"
+	"github.com/darkuni/mrdo-arcade/internal/sn76489"
+	"github.com/darkuni/mrdo-arcade/internal/z80"
 )
 
 // Input bits (active low) for P1 (a000) and P2 (a001).
@@ -51,11 +51,13 @@ type Board struct {
 	P1, P2     byte
 	DSW1, DSW2 byte
 
-	irq     bool
-	cycAcc  int64 // fractional cycle accounting, in 1/cyclesPerLnD units
-	sn      [2]*sn76489.Chip
-	snCyc   int
-	snAcc   int64
+	irq    bool
+	cycAcc int64 // fractional cycle accounting, in 1/cyclesPerLnD units
+	sn     [2]*sn76489.Chip
+	snCyc  int
+	snAcc  int64
+	// Rate is the audio output rate; 0 means SampleRate.
+	Rate    int64
 	snSum   float64
 	snN     int
 	hp      float64 // DC blocker state

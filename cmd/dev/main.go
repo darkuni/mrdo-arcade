@@ -14,10 +14,10 @@ import (
 	"strconv"
 	"strings"
 
-	"mrdo/internal/assets"
-	"mrdo/internal/board"
-	"mrdo/internal/stats"
-	"mrdo/internal/video"
+	"github.com/darkuni/mrdo-arcade/internal/assets"
+	"github.com/darkuni/mrdo-arcade/internal/board"
+	"github.com/darkuni/mrdo-arcade/internal/stats"
+	"github.com/darkuni/mrdo-arcade/internal/video"
 )
 
 func main() {

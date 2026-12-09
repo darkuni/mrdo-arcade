@@ -12,7 +12,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"mrdo/internal/board"
+	"github.com/darkuni/mrdo-arcade/internal/board"
 )
 
 // Player blocks (IY) and the offsets the tracker reads.

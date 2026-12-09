@@ -1,6 +1,6 @@
 package board
 
-import "mrdo/internal/dipui"
+import "github.com/darkuni/mrdo-arcade/internal/dipui"
 
 // DIP switch banks, as MAME documents them (mrdo driver). "Special" is the
 // diamond chance: the spawn check at 50C9 tests it (see board.ForceDiamond).

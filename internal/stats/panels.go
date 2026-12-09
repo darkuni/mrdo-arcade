@@ -5,7 +5,7 @@ import (
 	"image"
 	"image/color"
 
-	"mrdo/internal/video"
+	"github.com/darkuni/mrdo-arcade/internal/video"
 )
 
 var (

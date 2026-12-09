@@ -11,11 +11,11 @@ import (
 	"os"
 	"strconv"
 
-	"mrdo/internal/assets"
-	"mrdo/internal/board"
-	"mrdo/internal/dipui"
-	"mrdo/internal/stats"
-	"mrdo/internal/video"
+	"github.com/darkuni/mrdo-arcade/internal/assets"
+	"github.com/darkuni/mrdo-arcade/internal/board"
+	"github.com/darkuni/mrdo-arcade/internal/dipui"
+	"github.com/darkuni/mrdo-arcade/internal/stats"
+	"github.com/darkuni/mrdo-arcade/internal/video"
 )
 
 func save(img image.Image, name string) {

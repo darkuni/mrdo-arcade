@@ -1,4 +1,4 @@
-module mrdo
+module github.com/darkuni/mrdo-arcade
 
 go 1.24
 
