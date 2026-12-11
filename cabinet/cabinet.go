@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/darkuni/mrdo-arcade/internal/achieve"
+	"github.com/darkuni/mrdo-arcade/internal/hiscore"
 	"image"
 	"os"
 	"path/filepath"
@@ -73,6 +74,7 @@ type Cabinet struct {
 	player    *audio.Player
 	// embedded: running inside a host program (Arcade++)
 	embedded bool
+	hi       *hiscore.Table // the high-score table, kept between sessions
 	ach      *achieve.Engine
 	run      achRun // this game's achievement progress
 }
@@ -303,6 +305,7 @@ func (a *Cabinet) Update() error {
 	a.ring.write(a.b.DrainSamples())
 	a.tr.Frame()
 	a.updateAchievements()
+	a.hi.Frame()
 	a.frames++
 	if a.toastT > 0 {
 		a.toastT--
@@ -550,6 +553,11 @@ func New(opt Options) (*Cabinet, error) {
 	}
 	a.tr.Attach(b)
 	a.ach = achieve.New(achievementGame, achievementList, ctx)
+	{
+		mem := a.b.RAM[:] // MAME hiscore.dat's mrdo entry
+		a.hi = hiscore.New("mrdo",
+			hiscore.Region{Mem: mem, Off: 0x017, Len: 0x64, Start: 0x01, End: 0x00})
+	}
 	a.player, err = ctx.NewPlayer(a.ring)
 	if err != nil {
 		return nil, err
